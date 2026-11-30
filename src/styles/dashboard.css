@@ -467,3 +467,16 @@
   cursor: not-allowed;
   filter: none;
 }
+
+/* recent activity: internal scroll, the audit button stays under the list */
+.activity__list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 560px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 6px;
+  margin-inline-end: -6px;
+}
+.activity .audit-btn { margin-top: 0; }

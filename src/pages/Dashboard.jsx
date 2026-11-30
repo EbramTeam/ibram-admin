@@ -96,7 +96,7 @@ export default function Dashboard() {
     fetchRoles().then(setRoles).catch(() => {});
     fetchDepartments().then(setDepts).catch(() => {});
     fetchPermissions().then((p) => setPermCount(p.length)).catch(() => {});
-    api('/audit-logs?per_page=5')
+    api('/audit-logs?per_page=20')
       .then((r) => setActivity(r.data))
       .catch(() => setActivity([]));
     const day = todayIso();
@@ -276,6 +276,8 @@ export default function Dashboard() {
           <div className="activity">
             {!activity && <p className="users-msg">جارٍ التحميل...</p>}
             {activity && !activity.length && <p className="users-msg">لا توجد نشاطات مسجلة بعد</p>}
+            {/* سكرول داخلي: آخر 20 نشاط بدون ما تطوّل الصفحة */}
+            <div className="activity__list">
             {(activity || []).map((a) => {
               const Icon = actIcon(a.event);
               const subject = a.subject_type ? subjectLabel(a) : groupOf(a.event).label;
@@ -296,6 +298,7 @@ export default function Dashboard() {
                 </article>
               );
             })}
+            </div>
             <button type="button" className="audit-btn" onClick={() => navigate('/audit-log')}>
               عرض كافة سجلات التدقيق (Audit Log)
             </button>
