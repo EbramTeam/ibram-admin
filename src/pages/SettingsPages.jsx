@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { api, errorText, getToken, API_URL } from '../lib/api.js';
+import { useEffect, useState } from 'react';
+import { api, errorText } from '../lib/api.js';
 import { useAuth } from '../auth.jsx';
-import { brandChanged } from '../lib/orgBrand.js';
 import { dateTime } from '../lib/users.js';
 import { useMaster, fmt, masterError } from '../masterStore.jsx';
 import { DatabaseIcon, OrgChartIcon } from '../components/Icons.jsx';
@@ -11,8 +10,8 @@ import { useNavigate } from 'react-router-dom';
 import { setLanguage } from '../i18n/translate.js';
 import { PageHead } from './master/Bits.jsx';
 import Cbx from '../components/Cbx.jsx';
-import { SettingsIcon, BellIcon, ShieldIcon, ShieldCheckIcon, UploadIcon, TrashIcon, BanIcon, CalendarIcon, ClockHistoryIcon, InfoCircleIcon, KeyLockIcon, LockIcon, FingerprintIcon, BuildingIcon, SmallUserIcon, DocIcon, GavelIcon, CertIcon, WarnIcon } from '../components/Icons.jsx';
-import { WorkflowIcon, ArrowLeftLongIcon, CloudUploadIcon, TranslateIcon, ClockIcon, ClipboardCheckIcon, FolderOpenIcon, MegaphoneIcon, FileTextIcon, CheckBadgeIcon, GlobeIcon2, ClipboardListIcon, LockOpenIcon, BankIcon } from '../components/MIcons.jsx';
+import { SettingsIcon, BellIcon, ShieldIcon, ShieldCheckIcon, UploadIcon, BanIcon, CalendarIcon, ClockHistoryIcon, KeyLockIcon, LockIcon, FingerprintIcon, BuildingIcon, SmallUserIcon, DocIcon, GavelIcon, CertIcon, WarnIcon } from '../components/Icons.jsx';
+import { WorkflowIcon, ArrowLeftLongIcon, TranslateIcon, ClockIcon, ClipboardCheckIcon, FolderOpenIcon, MegaphoneIcon, FileTextIcon, CheckBadgeIcon, GlobeIcon2, ClipboardListIcon, LockOpenIcon, BankIcon } from '../components/MIcons.jsx';
 import { ChevronDownIcon } from '../components/Icons.jsx';
 
 // ---------- الإعدادات (الرئيسية) ----------
@@ -130,14 +129,6 @@ const CURRENCIES = [
   ['ILS', 'شيكل (ILS)'], ['USD', 'دولار أمريكي (USD)'], ['JOD', 'دينار أردني (JOD)'], ['EUR', 'يورو (EUR)'],
   ['EGP', 'جنيه مصري (EGP)'], ['SAR', 'ريال سعودي (SAR)'], ['AED', 'درهم إماراتي (AED)'], ['QAR', 'ريال قطري (QAR)'],
 ];
-const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-
-// the logo needs the bearer token, so it is fetched as a blob and shown from an object URL
-async function fetchLogo() {
-  const res = await fetch(`${API_URL}/api/organization/logo`, { headers: { Authorization: `Bearer ${getToken()}` } });
-  if (!res.ok) return '';
-  return URL.createObjectURL(await res.blob());
-}
 
 function Choice({ value, options, onChange, label, disabled }) {
   const shown = options.find(([v]) => v === value)?.[1] || value || '—';
@@ -163,11 +154,8 @@ export function SettingsGeneral() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null); // {ok, text}
   const [nameError, setNameError] = useState('');
-  const [logo, setLogo] = useState('');
-  const [logoBusy, setLogoBusy] = useState(false);
   const [lang, setLang] = useState(document.documentElement.lang === 'en' ? 'en' : 'ar');
   const [last, setLast] = useState(undefined);
-  const file = useRef(null);
 
   const fill = (o) => {
     setOrg(o);
@@ -178,10 +166,8 @@ export function SettingsGeneral() {
 
   useEffect(() => {
     api('/organization').then(fill).catch((err) => setLoadError(errorText(err)));
-    fetchLogo().then(setLogo).catch(() => {});
     loadLast();
   }, []);
-  useEffect(() => () => logo && URL.revokeObjectURL(logo), [logo]);
 
   const dirty = org && (form.name.trim() !== (org.name || '') || form.type !== (org.type || '') || form.currency !== (org.currency || ''));
   const set = (k) => (v) => {
@@ -200,51 +186,11 @@ export function SettingsGeneral() {
     try {
       fill(await api('/organization', { method: 'PATCH', body: { name: form.name.trim(), type: form.type || null, currency: form.currency || null } }));
       setNotice({ ok: true, text: 'تم حفظ بيانات الجهة، وسُجّل التعديل في سجل التدقيق.' });
-      brandChanged();
       loadLast();
     } catch (err) {
       setNotice({ ok: false, text: masterError(err) });
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function onFile(e) {
-    const fl = e.target.files?.[0];
-    e.target.value = '';
-    if (!fl) return;
-    if (!LOGO_TYPES.includes(fl.type)) return setNotice({ ok: false, text: 'الشعار يجب أن يكون صورة PNG أو JPG أو WEBP.' });
-    if (fl.size > 512 * 1024) return setNotice({ ok: false, text: 'حجم الشعار يجب ألا يتجاوز 512 كيلوبايت.' });
-    const body = new FormData();
-    body.append('logo', fl);
-    setLogoBusy(true);
-    setNotice(null);
-    try {
-      setOrg(await api('/organization/logo', { method: 'POST', body }));
-      setLogo(await fetchLogo());
-      setNotice({ ok: true, text: 'تم تحديث شعار الجهة.' });
-      brandChanged();
-      loadLast();
-    } catch (err) {
-      setNotice({ ok: false, text: masterError(err) });
-    } finally {
-      setLogoBusy(false);
-    }
-  }
-
-  async function removeLogo() {
-    setLogoBusy(true);
-    setNotice(null);
-    try {
-      setOrg(await api('/organization/logo', { method: 'DELETE' }));
-      setLogo('');
-      setNotice({ ok: true, text: 'تمت إزالة الشعار.' });
-      brandChanged();
-      loadLast();
-    } catch (err) {
-      setNotice({ ok: false, text: masterError(err) });
-    } finally {
-      setLogoBusy(false);
     }
   }
 
@@ -289,27 +235,6 @@ export function SettingsGeneral() {
                 <h4>رمز الجهة</h4>
                 <div className="sname sname--ro"><input readOnly value={org.code || '—'} dir="ltr" aria-label="رمز الجهة" /></div>
                 <small>الرمز ثابت ولا يُعدَّل.</small>
-              </div>
-            </div>
-          </div>
-          <div className="sf">
-            <h3>شعار الجهة</h3>
-            <p>يظهر أعلى القائمة الجانبية للوحة بدلاً من شعار المنصة، مع اسم الجهة.</p>
-            <div className="slogo">
-              <div className="slogo__box">
-                {logo ? <img src={logo} alt="شعار الجهة" /> : <div className="slogo__none"><BuildingIcon size={36} /><span>لا يوجد شعار</span></div>}
-              </div>
-              <div className="slogo__side">
-                <p><InfoCircleIcon size={14} />الصيغ المدعومة: PNG أو JPG أو WEBP، بحجم أقصى 512 كيلوبايت. يُفضّل 512×512 بكسل بخلفية شفافة.</p>
-                {canEdit && (
-                  <div className="slogo__btns">
-                    <button type="button" className="slogo__up" onClick={() => file.current?.click()} disabled={logoBusy}>
-                      <CloudUploadIcon size={16} />{logoBusy ? 'جارٍ الرفع...' : org.has_logo ? 'تغيير الشعار' : 'رفع شعار'}
-                    </button>
-                    {org.has_logo && <button type="button" className="slogo__rm" onClick={removeLogo} disabled={logoBusy}><TrashIcon size={16} />إزالة</button>}
-                    <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={onFile} />
-                  </div>
-                )}
               </div>
             </div>
           </div>
